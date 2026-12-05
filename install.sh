@@ -94,7 +94,7 @@ component_label() {
         kitty) echo "Symlink Kitty config" ;;
         vim) echo "Symlink Vim config + install vim-plug" ;;
         clang-format) echo "Symlink global clang-format config" ;;
-        cc) echo "Symlink Claude Code statusline + share skills with the second account" ;;
+        cc) echo "Symlink Claude Code statusline into ~/.claude" ;;
         agy) echo "Symlink Antigravity CLI statusline + Claude skills" ;;
         *) echo "$1" ;;
     esac
@@ -639,9 +639,9 @@ install_clang_format_config() {
 install_cc_config() {
     section "Claude Code"
     # linking the statusline but not settings.json, since Claude Code and Rex rewrite it
+    # only sets up the default ~/.claude; extra accounts are machine-specific
+    # and linked by hand (see ~/.config/zsh/claude.zsh)
     link_path "$DOTFILES_DIR/cc/statusline.sh" "$HOME/.claude/statusline.sh"
-    # sharing skills with the second account, which claude.zsh runs from ~/.claude-second
-    link_path "$HOME/.claude/skills" "$HOME/.claude-second/skills"
 }
 
 install_agy_config() {
