@@ -119,6 +119,9 @@ return {
       -- Zig
       setup_lsp("zls")
 
+      -- Mojo
+      setup_lsp("mojo")
+
       -- LSP Keymaps
       vim.keymap.set("n", "gD", vim.lsp.buf.declaration, {
         desc = "Go to declaration",
