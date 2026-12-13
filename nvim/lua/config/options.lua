@@ -30,6 +30,19 @@ vim.opt.colorcolumn = "80,120,150" -- Default for all filetypes
 vim.opt.cursorline = true        -- Enable cursor line highlighting
 vim.opt.cursorlineopt = "number" -- Highlight only the line number, not the whole line
 
+-- yanking over OSC 52 so copies reach the device viewing Rex, not this Mac
+if vim.env.REX_BLOCK then
+  local osc52 = require("vim.ui.clipboard.osc52")
+  local function paste()
+    return { vim.fn.split(vim.fn.getreg('"'), "\n"), vim.fn.getregtype('"') }
+  end
+  vim.g.clipboard = {
+    name = "OSC 52 (Rex)",
+    copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
+    paste = { ["+"] = paste, ["*"] = paste },
+  }
+end
+
 -- Delay before CursorHold fires (default 4000 ms)
 -- Kept short so the symbol highlight in lsp-config.lua shows up quickly
 vim.opt.updatetime = 300
