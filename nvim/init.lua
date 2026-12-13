@@ -29,5 +29,6 @@ require("config.autocmds")
 -- Load custom modules
 require("modules.floaterminal")
 require("modules.floatodo").setup({})
+require("modules.markdown-view").setup()
 -- Setup lazy.nvim plugin manager
 require("lazy").setup("plugins")
