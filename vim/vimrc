@@ -1,14 +1,26 @@
 " ── appearance ──────────────────────────────────────────────────────────────
 set termguicolors
+augroup gutter_bg
+  autocmd!
+  autocmd ColorScheme * hi LineNr guibg=NONE ctermbg=NONE
+  autocmd ColorScheme * hi CursorLineNr guibg=NONE ctermbg=NONE
+  autocmd ColorScheme * hi SignColumn guibg=NONE ctermbg=NONE
+  autocmd ColorScheme * hi FoldColumn guibg=NONE ctermbg=NONE
+augroup END
 colorscheme kanagawa
 
 " ── core settings ────────────────────────────────────────────────────────────
+let mapleader = " "
 set hidden          " switch buffers without saving
 set nobackup
 set nowritebackup
 set updatetime=300  " faster CursorHold (needed for coc diagnostics)
 set signcolumn=yes  " always show; prevents layout shifts
 set shortmess+=c    " suppress completion messages
+set number
+set relativenumber
+set cursorline
+set cursorlineopt=number
 
 " ── plugins ──────────────────────────────────────────────────────────────────
 call plug#begin('~/.vim/plugged')
@@ -68,8 +80,50 @@ endfunction
 nmap <leader>rn <Plug>(coc-rename)
 nmap <leader>ca <Plug>(coc-codeaction-cursor)
 xmap <leader>ca <Plug>(coc-codeaction-selected)
-nmap <leader>f  <Plug>(coc-format)
-xmap <leader>f  <Plug>(coc-format-selected)
+nmap <leader>gf <Plug>(coc-format)
+xmap <leader>gf <Plug>(coc-format-selected)
 
 " ── highlights on cursor hold ─────────────────────────────────────────────────
 autocmd CursorHold * silent call CocActionAsync('highlight')
+
+" ── keymaps shared with nvim ─────────────────────────────────────────────────
+nnoremap <leader><leader>s :source %<CR>
+inoremap jk <Esc>
+vnoremap jk <Esc>
+vnoremap > >gv
+vnoremap < <gv
+vnoremap J :m '>+1<CR>gv=gv
+vnoremap K :m '<-2<CR>gv=gv
+nnoremap J mzJ`z
+nnoremap <leader>s ^
+nnoremap <leader>e $
+nnoremap ve v$
+nnoremap vs v^
+nnoremap <leader>de d$
+nnoremap <leader>ds d0
+nnoremap <silent> <C-l> :nohlsearch<CR><C-l>
+inoremap <C-z> <C-o>u
+
+" ── file tree (netrw, built into vim) ────────────────────────────────────────
+let g:netrw_banner = 0
+let g:netrw_liststyle = 3
+let g:netrw_winsize = 25
+nnoremap <silent> <C-n> :Lexplore<CR>
+nnoremap <silent> <leader>n :Lexplore<CR>
+nnoremap <silent> <C-h> :Lexplore %:p:h<CR>
+
+" ── finding files, buffers, and text ─────────────────────────────────────────
+set path=.,**
+set wildmenu
+set wildoptions=pum,fuzzy
+set wildignore+=*/.git/*,*/node_modules/*,*/.venv/*,*/__pycache__/*
+set grepprg=rg\ --vimgrep\ --smart-case
+set grepformat=%f:%l:%c:%m
+command! -nargs=+ -complete=file Rg execute 'silent grep! <args>' | copen | redraw!
+nnoremap <C-p> :find *
+nnoremap <leader>fg :Rg<Space>
+nnoremap <leader>fw :Rg <C-r><C-w><CR>
+nnoremap <leader>fb :ls<CR>:buffer<Space>
+nnoremap <silent> <leader>fs :CocList outline<CR>
+nnoremap <silent> ]q :cnext<CR>
+nnoremap <silent> [q :cprevious<CR>

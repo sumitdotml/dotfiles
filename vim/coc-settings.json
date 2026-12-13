@@ -20,5 +20,8 @@
   "eslint.packageManager": "npm",
 
   "prettier.requireConfig": false,
-  "prettier.singleQuote": true
+  "prettier.singleQuote": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": true
+  }
 }
