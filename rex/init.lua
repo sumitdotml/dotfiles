@@ -2,8 +2,14 @@
 
 local P = "ctrl+a"
 
+-- binding ctrl+key too, since ctrl often stays held after the prefix and would
+-- leak into the pane; not for [ (ctrl+[ is escape)
 local function pre(key, action, args)
   rex.bind(P .. ">" .. key, action, args)
+  if key ~= "[" and not key:find(">", 1, true) and not key:find("ctrl+", 1, true)
+      and not key:find("alt+", 1, true) and not key:find("cmd+", 1, true) then
+    rex.bind(P .. ">ctrl+" .. key, action, args)
+  end
 end
 
 -- passing a literal ctrl+a through (start of line in zsh, increment in nvim)
@@ -29,15 +35,12 @@ pre("x", "pane.close")
 pre("shift+1", "pane.move_to_new_tab") -- !
 pre("shift+e", "pane.balance") -- E
 
--- also binding ctrl+key, since pressing the prefix then a key quickly often keeps ctrl held
 local vim_dirs = { h = "left", j = "down", k = "up", l = "right" }
 for key, d in pairs(vim_dirs) do
   pre(key, "pane.focus", { direction = d })
-  pre("ctrl+" .. key, "pane.focus", { direction = d })
 end
 for _, d in ipairs({ "left", "right", "up", "down" }) do
   pre(d, "pane.focus", { direction = d })
-  pre("ctrl+" .. d, "pane.focus", { direction = d })
   pre("alt+" .. d, "pane.resize", { direction = d, amount = 5 })
 end
 
