@@ -2,6 +2,17 @@
 
 All notable changes to this dotfiles repo are recorded here.
 
+## 2026-12-16
+
+### Added
+
+- Added one clarity rule for anything a person reads or clicks, kept in `agents/clarity.md` and given to every coding agent as global instructions: Claude Code through `cc/CLAUDE.md`, Antigravity through `agy/GEMINI.md` (both link to it), and Codex through `codex/AGENTS.md`, which carries a copy because Codex can't import another file.
+- Added a Codex step to `install.sh` for `~/.codex/AGENTS.md`. It warns when the copy in `codex/AGENTS.md` no longer matches `agents/clarity.md`.
+
+### Changed
+
+- `install.sh` no longer replaces a global instruction file a machine already has. With no file, it links ours as before. With the machine's own file, it keeps it and puts our text at the top between `dotfiles:start` / `dotfiles:end` markers; a later run replaces only that part, so nothing is added twice. A file that links somewhere else is left alone with a warning.
+
 ## 2026-11-25
 
 ### Added

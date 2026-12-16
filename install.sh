@@ -4,7 +4,7 @@ set -eo pipefail
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MIN_NVIM_VERSION="0.12.0"
 
-SYMLINK_COMPONENTS=(nvim tmux rex ghostty kitty vim clang-format cc agy)
+SYMLINK_COMPONENTS=(nvim tmux rex ghostty kitty vim clang-format cc agy codex)
 SELECTED_COMPONENTS=()
 
 if [ -t 1 ] && command -v tput >/dev/null 2>&1 && [ "$(tput colors 2>/dev/null || echo 0)" -ge 8 ]; then
@@ -94,8 +94,9 @@ component_label() {
         kitty) echo "Symlink Kitty config" ;;
         vim) echo "Symlink Vim config + install vim-plug" ;;
         clang-format) echo "Symlink global clang-format config" ;;
-        cc) echo "Symlink Claude Code statusline into ~/.claude" ;;
-        agy) echo "Symlink Antigravity CLI statusline + Claude skills" ;;
+        cc) echo "Symlink Claude Code statusline + global instructions (CLAUDE.md) into ~/.claude" ;;
+        agy) echo "Symlink Antigravity CLI statusline, global instructions (GEMINI.md) + Claude skills" ;;
+        codex) echo "Codex global instructions (~/.codex/AGENTS.md)" ;;
         *) echo "$1" ;;
     esac
 }
@@ -110,7 +111,8 @@ select_components() {
     fi
 
     if confirm "Set up config symlinks from this repo?" "y"; then
-        info "This includes Neovim, tmux, Rex, Ghostty, Kitty, Vim, clang-format, and the Claude Code and Antigravity CLI statuslines and skills. zsh and the rest of Claude Code's config are not linked by this installer."
+        info "This includes Neovim, tmux, Rex, Ghostty, Kitty, Vim, clang-format, the Claude Code and Antigravity CLI statuslines and skills, and the global instruction files for Claude Code, Antigravity and Codex. zsh and the rest of Claude Code's config are not linked by this installer."
+        info "An instruction file that already exists is kept, with our text added at its top between dotfiles markers."
         for component in "${SYMLINK_COMPONENTS[@]}"; do
             if confirm "$(component_label "$component")?" "y"; then
                 SELECTED_COMPONENTS+=("$component")
@@ -537,6 +539,55 @@ link_path() {
     success "$target linked"
 }
 
+# keeping a machine's own CLAUDE.md, GEMINI.md or AGENTS.md, which may hold its own rules, and adding our text
+# at its top between these markers so a later run replaces only that part
+INSTRUCTIONS_START="<!-- dotfiles:start (added by install.sh from"
+INSTRUCTIONS_END="<!-- dotfiles:end -->"
+
+install_instructions() {
+    local source=$1
+    local target=$2
+    local relpath=${source#"$DOTFILES_DIR"/}
+    local tmp
+
+    if [ -L "$target" ]; then
+        if [ "$(readlink "$target")" = "$source" ]; then
+            success "$target already linked"
+        else
+            warn "$target links to $(readlink "$target"); left alone (add $relpath to it by hand if wanted)"
+        fi
+        return 0
+    elif [ ! -e "$target" ]; then
+        mkdir -p "$(dirname "$target")"
+        ln -s "$source" "$target"
+        success "$target linked"
+        return 0
+    fi
+
+    tmp=$(mktemp)
+    {
+        printf '%s %s; edit it there and re-run install.sh) -->\n' "$INSTRUCTIONS_START" "$relpath"
+        cat "$source"
+        printf '%s\n\n' "$INSTRUCTIONS_END"
+        # dropping the block from an earlier run, and the blank line after it
+        awk -v s="$INSTRUCTIONS_START" -v e="$INSTRUCTIONS_END" '
+            skip == 0 && index($0, s) == 1 { skip = 1; next }
+            skip == 1 { if ($0 == e) skip = 2; next }
+            skip == 2 { skip = 3; if ($0 == "") next }
+            { print }
+        ' "$target"
+    } > "$tmp"
+
+    if cmp -s "$tmp" "$target"; then
+        rm -f "$tmp"
+        success "$target already has $relpath at the top"
+    else
+        cat "$tmp" > "$target"
+        rm -f "$tmp"
+        success "$target kept; $relpath put at the top"
+    fi
+}
+
 install_imagemagick_dependency() {
     if command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1; then
         success "ImageMagick already installed"
@@ -642,16 +693,27 @@ install_cc_config() {
     # only sets up the default ~/.claude; extra accounts are machine-specific
     # and linked by hand (see ~/.config/zsh/claude.zsh)
     link_path "$DOTFILES_DIR/cc/statusline.sh" "$HOME/.claude/statusline.sh"
+    install_instructions "$DOTFILES_DIR/cc/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
 }
 
 install_agy_config() {
     section "Antigravity CLI"
     # linking the statusline but not settings.json, since Antigravity manages it itself
     link_path "$DOTFILES_DIR/agy/statusline.sh" "$HOME/.gemini/antigravity-cli/statusline.sh"
+    install_instructions "$DOTFILES_DIR/agy/GEMINI.md" "$HOME/.gemini/GEMINI.md"
     link_path "$HOME/.claude/skills" "$HOME/.gemini/skills"
     info "Still manual: install Antigravity (curl -fsSL https://antigravity.google/cli/install.sh | bash),"
     info "run /statusline ~/.gemini/antigravity-cli/statusline.sh inside it once,"
     info "and add alias agy='agy --mode=accept-edits' to ~/.zshrc."
+}
+
+install_codex_config() {
+    section "Codex"
+    # checking the copy of agents/clarity.md in codex/AGENTS.md, since Codex can't import another file
+    if [[ "$(cat "$DOTFILES_DIR/codex/AGENTS.md")" != *"$(cat "$DOTFILES_DIR/agents/clarity.md")"* ]]; then
+        warn "codex/AGENTS.md no longer matches agents/clarity.md; copy the new text across"
+    fi
+    install_instructions "$DOTFILES_DIR/codex/AGENTS.md" "$HOME/.codex/AGENTS.md"
 }
 
 run_component() {
@@ -667,6 +729,7 @@ run_component() {
         clang-format) install_clang_format_config ;;
         cc) install_cc_config ;;
         agy) install_agy_config ;;
+        codex) install_codex_config ;;
         *) die "Unknown component '$1'" ;;
     esac
 }
