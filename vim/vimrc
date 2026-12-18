@@ -6,6 +6,12 @@ augroup gutter_bg
   autocmd ColorScheme * hi CursorLineNr guibg=NONE ctermbg=NONE
   autocmd ColorScheme * hi SignColumn guibg=NONE ctermbg=NONE
   autocmd ColorScheme * hi FoldColumn guibg=NONE ctermbg=NONE
+  " git gutter colors from the kanagawa palette: green add, yellow change, red delete
+  autocmd ColorScheme * hi GitGutterAdd guifg=#76946a guibg=NONE ctermfg=107 ctermbg=NONE
+  autocmd ColorScheme * hi GitGutterChange guifg=#dca561 guibg=NONE ctermfg=179 ctermbg=NONE
+  autocmd ColorScheme * hi GitGutterDelete guifg=#c34043 guibg=NONE ctermfg=131 ctermbg=NONE
+  autocmd ColorScheme * hi GitGutterChangeDelete guifg=#dca561 guibg=NONE ctermfg=179 ctermbg=NONE
+  autocmd ColorScheme * hi link GitBlameText Comment
 augroup END
 colorscheme kanagawa
 
@@ -21,10 +27,16 @@ set number
 set relativenumber
 set cursorline
 set cursorlineopt=number
+set mouse=a         " click to move the cursor, scroll, select, resize splits
+if !has('nvim')
+  set ttymouse=sgr  " modern mouse protocol; works past column 223
+endif
 
 " ── plugins ──────────────────────────────────────────────────────────────────
 call plug#begin('~/.vim/plugged')
 Plug 'neoclide/coc.nvim', {'branch': 'release'}
+Plug 'tpope/vim-fugitive'      " :Git, :Git blame, :Gdiffsplit (same as nvim)
+Plug 'airblade/vim-gitgutter'  " git signs in the gutter, like gitsigns in nvim
 call plug#end()
 
 " Auto-install these coc extensions on first launch
@@ -104,6 +116,99 @@ nnoremap <leader>ds d0
 nnoremap <silent> <C-l> :nohlsearch<CR><C-l>
 inoremap <C-z> <C-o>u
 
+" ── git ──────────────────────────────────────────────────────────────────────
+" Gutter signs, same shapes as gitsigns: ┃ added (green), ┃ changed (yellow),
+" _ deleted below this line (red), ‾ deleted above, ~ changed and deleted.
+let g:gitgutter_sign_added = '┃'
+let g:gitgutter_sign_modified = '┃'
+let g:gitgutter_sign_removed = '_'
+let g:gitgutter_sign_removed_first_line = '‾'
+let g:gitgutter_sign_modified_removed = '~'
+" One sign per line: on a line with a coc error, the error sign wins (same as nvim).
+nmap ]h <Plug>(GitGutterNextHunk)
+nmap [h <Plug>(GitGutterPrevHunk)
+let g:gitgutter_preview_win_floating = 1  " hunk preview in a floating popup
+nnoremap <silent> <leader>gp :GitGutterPreviewHunk<CR>
+nnoremap <silent> <leader>gb :Git blame<CR>
+" gitgutter also maps <leader>hs stage hunk, <leader>hu undo hunk, <leader>hp preview
+
+" Space-g-t: toggle blame for the current line, shown faded after the line
+" (author, date, commit message), like gitsigns current_line_blame.
+let s:blame_on = 0
+function! s:ClearBlame() abort
+  if !empty(prop_type_get('GitBlame'))
+    call prop_remove({'type': 'GitBlame', 'all': 1})
+  endif
+endfunction
+function! s:ShowBlame() abort
+  call s:ClearBlame()
+  if !s:blame_on || &buftype !=# '' || !filereadable(expand('%:p'))
+    return
+  endif
+  " --contents - blames the buffer as it is now, so unsaved edits line up
+  let cmd = 'git -C ' . shellescape(expand('%:p:h')) . ' blame --porcelain -L '
+        \ . line('.') . ',+1 --contents - -- ' . shellescape(expand('%:t'))
+  let out = systemlist(cmd, getline(1, '$'))
+  if v:shell_error || empty(out)
+    return
+  endif
+  let info = {}
+  for l in out[1:]
+    let k = matchstr(l, '^\S\+')
+    let info[k] = l[len(k) + 1:]
+  endfor
+  if out[0] =~# '^0\{40}'
+    let text = 'Not committed yet'
+  else
+    let text = get(info, 'author', '?') . ', '
+          \ . strftime('%Y-%m-%d', str2nr(get(info, 'author-time', '0')))
+          \ . ', ' . get(info, 'summary', '')
+  endif
+  if empty(prop_type_get('GitBlame'))
+    call prop_type_add('GitBlame', {'highlight': 'GitBlameText'})
+  endif
+  call prop_add(line('.'), 0, {'type': 'GitBlame', 'text': '    ' . text, 'text_align': 'after'})
+endfunction
+function! s:ToggleBlame() abort
+  let s:blame_on = !s:blame_on
+  call s:ShowBlame()
+endfunction
+augroup git_blame_line
+  autocmd!
+  autocmd CursorMoved,InsertEnter * call s:ClearBlame()
+  autocmd CursorHold * call s:ShowBlame()
+augroup END
+nnoremap <silent> <leader>gt :call <SID>ToggleBlame()<CR>
+
+" Status line: file name, then the git branch with counts of added (+),
+" changed (~) and removed (-) lines, or "not tracked" for files git ignores
+" or has never seen. Nothing git related shows outside a repo.
+function! s:CheckTracked() abort
+  let b:git_untracked = 0
+  if &buftype ==# '' && filereadable(expand('%:p'))
+    call system('git -C ' . shellescape(expand('%:p:h'))
+          \ . ' ls-files --error-unmatch -- ' . shellescape(expand('%:t')))
+    let b:git_untracked = v:shell_error != 0
+  endif
+endfunction
+augroup git_tracked
+  autocmd!
+  autocmd BufReadPost,BufWritePost * call s:CheckTracked()
+augroup END
+function! GitStatus() abort
+  let branch = exists('*FugitiveHead') ? FugitiveHead() : ''
+  if branch ==# ''
+    return ''
+  endif
+  if get(b:, 'git_untracked', 0)
+    return '  ' . branch . ', not tracked'
+  endif
+  let [a, m, r] = GitGutterGetHunkSummary()
+  return '  ' . branch . (a ? ' +' . a : '') . (m ? ' ~' . m : '') . (r ? ' -' . r : '')
+endfunction
+set laststatus=2
+set statusline=%<%f\ %h%m%r%{GitStatus()}%=%-14.(%l,%c%V%)\ %P
+
 " ── file tree (netrw, built into vim) ────────────────────────────────────────
 let g:netrw_banner = 0
 let g:netrw_liststyle = 3
@@ -116,11 +221,46 @@ nnoremap <silent> <C-h> :Lexplore %:p:h<CR>
 set path=.,**
 set wildmenu
 set wildoptions=pum,fuzzy
+set wildmode=noselect:lastused,full  " Tab shows the menu first, then picks
+set pumheight=15
 set wildignore+=*/.git/*,*/node_modules/*,*/.venv/*,*/__pycache__/*
 set grepprg=rg\ --vimgrep\ --smart-case
 set grepformat=%f:%l:%c:%m
-command! -nargs=+ -complete=file Rg execute 'silent grep! <args>' | copen | redraw!
-nnoremap <C-p> :find *
+
+" Ctrl-p: fuzzy file picker (Vim 9.1 findfunc + wildtrigger, files from rg).
+" Type part of a name, the popup narrows as you type. Enter opens the top
+" match, or Tab / arrows to pick another one first.
+function! FuzzyFindFiles(arg, _) abort
+  if empty(get(s:, 'files', []))
+    let s:files = systemlist('rg --files --hidden --glob "!.git" 2>/dev/null')
+  endif
+  return a:arg ==# '' ? s:files[:199] : matchfuzzy(s:files, a:arg, {'limit': 200})
+endfunction
+set findfunc=FuzzyFindFiles
+augroup fuzzy_find
+  autocmd!
+  autocmd CmdlineEnter : let s:files = []
+  autocmd CmdlineChanged : if getcmdline() =~# '^\s*fin\%[d]\s' | call wildtrigger() | endif
+augroup END
+nnoremap <C-p> :find<Space>
+
+" Space-f-g: search file contents with ripgrep, results in the quickfix list.
+" The whole query is one regex, so spaces, #, % and | need no quoting.
+function! s:Rg(query) abort
+  let cmd = 'rg --vimgrep --smart-case --hidden --glob "!.git" -- '
+  let lines = systemlist(cmd . shellescape(a:query))
+  if v:shell_error > 1
+    echohl ErrorMsg | echo join(lines, "\n") | echohl None
+    return
+  endif
+  if empty(lines)
+    echo 'Rg: no matches for ' . a:query
+    return
+  endif
+  call setqflist([], ' ', {'lines': lines, 'efm': '%f:%l:%c:%m', 'title': 'Rg ' . a:query})
+  botright copen
+endfunction
+command! -nargs=+ Rg call s:Rg(<q-args>)
 nnoremap <leader>fg :Rg<Space>
 nnoremap <leader>fw :Rg <C-r><C-w><CR>
 nnoremap <leader>fb :ls<CR>:buffer<Space>
