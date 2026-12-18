@@ -549,14 +549,20 @@ install_instructions() {
     local target=$2
     local relpath=${source#"$DOTFILES_DIR"/}
     local tmp
+    local real
 
     if [ -L "$target" ]; then
-        if [ "$(readlink "$target")" = "$source" ]; then
+        real=$(readlink -f "$target" || true)
+        if [ "$(readlink "$target")" = "$source" ] || [ "$real" = "$(readlink -f "$source")" ]; then
             success "$target already linked"
-        else
-            warn "$target links to $(readlink "$target"); left alone (add $relpath to it by hand if wanted)"
+            return 0
+        elif [ ! -f "$real" ]; then
+            warn "$target links to $(readlink "$target"), which is not a file; left alone"
+            return 0
         fi
-        return 0
+        # following the link, so a shared file such as ~/.agents/AGENTS.md gets our text
+        info "$target links to $real; updating that file"
+        target=$real
     elif [ ! -e "$target" ]; then
         mkdir -p "$(dirname "$target")"
         ln -s "$source" "$target"
