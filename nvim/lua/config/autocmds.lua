@@ -33,7 +33,7 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 local colorcolumn_group = vim.api.nvim_create_augroup("colorcolumn-per-lang", { clear = true })
 
 local colorcolumn_rules = {
-  python = "88",
+  python = "88,150",
   zig = "100",
   markdown = "100",
   mdx = "100",
