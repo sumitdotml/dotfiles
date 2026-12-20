@@ -92,7 +92,7 @@ component_label() {
         rex) echo "Symlink Rex config + set up Rex's agent skill and hooks" ;;
         catppuccin) echo "tmux Catppuccin theme" ;;
         kitty) echo "Symlink Kitty config" ;;
-        vim) echo "Symlink Vim config + install vim-plug" ;;
+        vim) echo "Symlink Vim config, install fzf, bat, ripgrep and Vim plugins" ;;
         clang-format) echo "Symlink global clang-format config" ;;
         cc) echo "Symlink Claude Code statusline + global instructions (CLAUDE.md) into ~/.claude" ;;
         agy) echo "Symlink Antigravity CLI statusline, global instructions (GEMINI.md) + Claude skills" ;;
@@ -677,6 +677,18 @@ install_vim_config() {
     link_path "$vim_dir/vimrc" "$HOME/.vimrc"
     link_path "$vim_dir/coc-settings.json" "$HOME/.vim/coc-settings.json"
     link_path "$vim_dir/colors/kanagawa.vim" "$HOME/.vim/colors/kanagawa.vim"
+    # linking the whole folder, so new plugin files need no line here
+    link_path "$vim_dir/plugin" "$HOME/.vim/plugin"
+
+    # installing the programs the vimrc calls: fzf pickers, bat previews, rg file lists
+    local tool
+    for tool in fzf:fzf bat:bat rg:ripgrep; do
+        if command -v "${tool%%:*}" >/dev/null 2>&1; then
+            success "${tool##*:} already installed"
+        else
+            install_system_package "${tool##*:}"
+        fi
+    done
 
     if [ ! -f "$HOME/.vim/autoload/plug.vim" ]; then
         info "Installing vim-plug..."
@@ -685,6 +697,13 @@ install_vim_config() {
         success "vim-plug installed"
     else
         success "vim-plug already installed"
+    fi
+
+    info "Installing Vim plugins..."
+    if vim -N -es -u "$HOME/.vimrc" -i NONE -c 'PlugInstall --sync' -c 'qa' </dev/null >/dev/null 2>&1; then
+        success "Vim plugins installed"
+    else
+        warn "Some Vim plugins did not install. Open vim and run :PlugInstall"
     fi
 }
 
@@ -769,7 +788,6 @@ main() {
     info "1. Restart your terminal"
     info "2. Run: tmux source ~/.tmux.conf"
     info "3. Launch nvim and let it install plugins"
-    info "4. Launch vim and run :PlugInstall if you installed the Vim config"
 }
 
 main "$@"

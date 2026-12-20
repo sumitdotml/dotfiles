@@ -6,14 +6,50 @@ augroup gutter_bg
   autocmd ColorScheme * hi CursorLineNr guibg=NONE ctermbg=NONE
   autocmd ColorScheme * hi SignColumn guibg=NONE ctermbg=NONE
   autocmd ColorScheme * hi FoldColumn guibg=NONE ctermbg=NONE
-  " git gutter colors from the kanagawa palette: green add, yellow change, red delete
-  autocmd ColorScheme * hi GitGutterAdd guifg=#76946a guibg=NONE ctermfg=107 ctermbg=NONE
-  autocmd ColorScheme * hi GitGutterChange guifg=#dca561 guibg=NONE ctermfg=179 ctermbg=NONE
-  autocmd ColorScheme * hi GitGutterDelete guifg=#c34043 guibg=NONE ctermfg=131 ctermbg=NONE
-  autocmd ColorScheme * hi GitGutterChangeDelete guifg=#dca561 guibg=NONE ctermfg=179 ctermbg=NONE
+  " matching gitsigns' kanagawa colors in nvim
+  autocmd ColorScheme kanagawa hi GitGutterAdd guifg=#76946a guibg=NONE ctermfg=107 ctermbg=NONE
+  autocmd ColorScheme kanagawa hi GitGutterChange guifg=#dca561 guibg=NONE ctermfg=179 ctermbg=NONE
+  autocmd ColorScheme kanagawa hi GitGutterDelete guifg=#c34043 guibg=NONE ctermfg=131 ctermbg=NONE
+  autocmd ColorScheme kanagawa hi GitGutterChangeDelete guifg=#dca561 guibg=NONE ctermfg=179 ctermbg=NONE
   autocmd ColorScheme * hi link GitBlameText Comment
+  autocmd ColorScheme * if expand('<amatch>') !=# 'kanagawa' | call s:GutterSigns() | endif
+  autocmd ColorScheme * call s:CurrentLineNr()
 augroup END
-colorscheme kanagawa
+function! s:Luminance(hex) abort
+  let l = 0.0
+  for [i, w] in [[1, 0.2126], [3, 0.7152], [5, 0.0722]]
+    let c = str2nr(a:hex[i : i + 1], 16) / 255.0
+    let l += w * (c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4))
+  endfor
+  return l
+endfunction
+" falling back to the text color when the theme's is under 7:1 contrast,
+" since several themes draw the current number barely brighter than the rest
+function! s:CurrentLineNr() abort
+  let normal = synIDtrans(hlID('Normal'))
+  let [text, bg] = [synIDattr(normal, 'fg#'), synIDattr(normal, 'bg#')]
+  let fg = synIDattr(synIDtrans(hlID('CursorLineNr')), 'fg#')
+  if text =~# '^#' && bg =~# '^#'
+    let l = fg =~# '^#' ? [s:Luminance(fg), s:Luminance(bg)] : [0.0, 0.0]
+    if (max(l) + 0.05) / (min(l) + 0.05) < 7
+      let fg = text
+    endif
+  endif
+  execute 'hi CursorLineNr gui=bold cterm=bold' (fg =~# '^#' ? 'guifg=' . fg : '')
+endfunction
+" trying several names, since themes name their diff colors differently
+function! s:GutterSigns() abort
+  for [sign, groups] in [
+        \ ['Add', ['GitGutterAdd', 'diffAdded', 'Added']],
+        \ ['Change', ['GitGutterChange', 'diffChanged', 'Changed']],
+        \ ['Delete', ['GitGutterDelete', 'diffRemoved', 'Removed']]]
+    let colors = map(groups, {_, g -> synIDattr(synIDtrans(hlID(g)), 'fg#')})
+    let fg = get(filter(colors, 'v:val !=# ""'), 0, '')
+    if fg !=# ''
+      execute 'hi GitGutter' . sign 'guifg=' . fg 'guibg=NONE ctermbg=NONE'
+    endif
+  endfor
+endfunction
 
 " ── core settings ────────────────────────────────────────────────────────────
 let mapleader = " "
@@ -31,13 +67,43 @@ set mouse=a         " click to move the cursor, scroll, select, resize splits
 if !has('nvim')
   set ttymouse=sgr  " modern mouse protocol; works past column 223
 endif
+" setting cursor shapes: bar in insert, underline in replace, block otherwise
+let &t_SI = "\e[6 q"
+let &t_SR = "\e[4 q"
+let &t_EI = "\e[2 q"
+let &t_ti .= "\e[2 q"
+set ttimeout ttimeoutlen=50  " making Esc instant instead of waiting 1s
 
 " ── plugins ──────────────────────────────────────────────────────────────────
 call plug#begin('~/.vim/plugged')
 Plug 'neoclide/coc.nvim', {'branch': 'release'}
 Plug 'tpope/vim-fugitive'      " :Git, :Git blame, :Gdiffsplit (same as nvim)
 Plug 'airblade/vim-gitgutter'  " git signs in the gutter, like gitsigns in nvim
+Plug 'junegunn/fzf'            " needs the fzf program: brew install fzf
+Plug 'junegunn/fzf.vim'
+Plug 'easymotion/vim-easymotion'
+Plug 'sainnhe/gruvbox-material'
+Plug 'sainnhe/everforest'
+Plug 'catppuccin/vim', {'as': 'catppuccin'}
+Plug 'ghifarit53/tokyonight-vim'
+Plug 'dracula/vim', {'as': 'dracula'}
+Plug 'sainnhe/sonokai'
+Plug 'nordtheme/vim', {'as': 'nord'}
 call plug#end()
+packadd! comment
+
+" falling back to kanagawa when no theme was saved or the saved one is gone
+let s:theme_file = expand('~/.vim/colorscheme')
+augroup remember_theme
+  autocmd!
+  autocmd ColorScheme * call writefile([expand('<amatch>')], s:theme_file)
+augroup END
+set background=dark
+try
+  execute 'colorscheme' readfile(s:theme_file)[0]
+catch
+  colorscheme kanagawa
+endtry
 
 " Auto-install these coc extensions on first launch
 let g:coc_global_extensions = [
@@ -115,6 +181,16 @@ nnoremap <leader>de d$
 nnoremap <leader>ds d0
 nnoremap <silent> <C-l> :nohlsearch<CR><C-l>
 inoremap <C-z> <C-o>u
+" turning off the default mappings, which clash with <leader><leader>s
+let g:EasyMotion_do_mapping = 0
+let g:EasyMotion_smartcase = 1
+map zk <Plug>(easymotion-s2)
+" pausing coc, since easymotion briefly writes its labels into the buffer
+augroup easymotion_coc
+  autocmd!
+  autocmd User EasyMotionPromptBegin silent! CocDisable
+  autocmd User EasyMotionPromptEnd silent! CocEnable
+augroup END
 
 " ── git ──────────────────────────────────────────────────────────────────────
 " Gutter signs, same shapes as gitsigns: ┃ added (green), ┃ changed (yellow),
@@ -180,7 +256,7 @@ augroup git_blame_line
 augroup END
 nnoremap <silent> <leader>gt :call <SID>ToggleBlame()<CR>
 
-" Status line: file name, then the git branch with counts of added (+),
+" Status line: file icon and name, then the git branch with counts of added (+),
 " changed (~) and removed (-) lines, or "not tracked" for files git ignores
 " or has never seen. Nothing git related shows outside a repo.
 function! s:CheckTracked() abort
@@ -207,15 +283,14 @@ function! GitStatus() abort
   return '  ' . branch . (a ? ' +' . a : '') . (m ? ' ~' . m : '') . (r ? ' -' . r : '')
 endfunction
 set laststatus=2
-set statusline=%<%f\ %h%m%r%{GitStatus()}%=%-14.(%l,%c%V%)\ %P
+set statusline=%<%{%FileIconBar()%}\ %f\ %h%m%r%{GitStatus()}%=%-14.(%l,%c%V%)\ %P
 
 " ── file tree (netrw, built into vim) ────────────────────────────────────────
 let g:netrw_banner = 0
 let g:netrw_liststyle = 3
 let g:netrw_winsize = 25
-nnoremap <silent> <C-n> :Lexplore<CR>
 nnoremap <silent> <leader>n :Lexplore<CR>
-nnoremap <silent> <C-h> :Lexplore %:p:h<CR>
+nnoremap <silent> <C-h> :Lexplore<CR>
 
 " ── finding files, buffers, and text ─────────────────────────────────────────
 set path=.,**
@@ -227,43 +302,11 @@ set wildignore+=*/.git/*,*/node_modules/*,*/.venv/*,*/__pycache__/*
 set grepprg=rg\ --vimgrep\ --smart-case
 set grepformat=%f:%l:%c:%m
 
-" Ctrl-p: fuzzy file picker (Vim 9.1 findfunc + wildtrigger, files from rg).
-" Type part of a name, the popup narrows as you type. Enter opens the top
-" match, or Tab / arrows to pick another one first.
-function! FuzzyFindFiles(arg, _) abort
-  if empty(get(s:, 'files', []))
-    let s:files = systemlist('rg --files --hidden --glob "!.git" 2>/dev/null')
-  endif
-  return a:arg ==# '' ? s:files[:199] : matchfuzzy(s:files, a:arg, {'limit': 200})
-endfunction
-set findfunc=FuzzyFindFiles
-augroup fuzzy_find
-  autocmd!
-  autocmd CmdlineEnter : let s:files = []
-  autocmd CmdlineChanged : if getcmdline() =~# '^\s*fin\%[d]\s' | call wildtrigger() | endif
-augroup END
-nnoremap <C-p> :find<Space>
-
-" Space-f-g: search file contents with ripgrep, results in the quickfix list.
-" The whole query is one regex, so spaces, #, % and | need no quoting.
-function! s:Rg(query) abort
-  let cmd = 'rg --vimgrep --smart-case --hidden --glob "!.git" -- '
-  let lines = systemlist(cmd . shellescape(a:query))
-  if v:shell_error > 1
-    echohl ErrorMsg | echo join(lines, "\n") | echohl None
-    return
-  endif
-  if empty(lines)
-    echo 'Rg: no matches for ' . a:query
-    return
-  endif
-  call setqflist([], ' ', {'lines': lines, 'efm': '%f:%l:%c:%m', 'title': 'Rg ' . a:query})
-  botright copen
-endfunction
-command! -nargs=+ Rg call s:Rg(<q-args>)
-nnoremap <leader>fg :Rg<Space>
-nnoremap <leader>fw :Rg <C-r><C-w><CR>
-nnoremap <leader>fb :ls<CR>:buffer<Space>
+let $FZF_DEFAULT_COMMAND = 'rg --files --hidden --glob "!.git" --glob "!*.swp"'
+nnoremap <silent> <C-p> :Files<CR>
+nnoremap <silent> <leader>fg :RG<CR>
+nnoremap <silent> <leader>fw :Rg <C-r><C-w><CR>
+nnoremap <silent> <leader>fb :Buffers<CR>
 nnoremap <silent> <leader>fs :CocList outline<CR>
 nnoremap <silent> ]q :cnext<CR>
 nnoremap <silent> [q :cprevious<CR>
