@@ -118,6 +118,8 @@ return {
 	lazy = false,
 	build = function()
 		require("nvim-treesitter").install(bootstrap_parsers):wait(300000)
+		-- updating too, since install skips existing parsers and old ones break on new queries
+		require("nvim-treesitter").update():wait(300000)
 	end,
 	config = function()
 		vim.treesitter.language.register("tsx", "mdx")
