@@ -64,9 +64,11 @@ return {
         end,
       })
 
+      setup_lsp("mdx_analyzer")
+
       -- TypeScript/JavaScript
       setup_lsp("ts_ls", {
-        filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact", "mdx" },
+        filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" },
         init_options = {
           preferences = {
             importModuleSpecifierPreference = "relative",
