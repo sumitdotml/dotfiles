@@ -2,6 +2,12 @@
 
 All notable changes to this dotfiles repo are recorded here.
 
+## 2026-12-26
+
+### Added
+
+- Added a compute rule to the global instructions in `agents/clarity.md`, copied to `codex/AGENTS.md`, so agents running at the same time share the Mac: one model job at a time, a cap on CPU-heavy jobs, shared model and package downloads, and cleanup at the end. Re-run `install.sh` to pick it up.
+
 ## 2026-12-16
 
 ### Added

@@ -69,3 +69,19 @@ something never jumps away on the first click.
 
 then actually look at it. take screenshots at every size, use it like a first time user, and ask "is this messy? is
 this confusing? would someone get it in 2 seconds?" if not, remove things until they would.
+
+# Compute: keep this Mac fast
+
+Applies to every agent and subagent that runs commands on my Mac (10 cores, 32 GB of RAM). Several agents often work at
+once, so leave room for the others.
+
+- Run one model job on the Mac at a time (training, eval, MPS, MLX, llama.cpp). Check what is running first. If another
+  one is running, wait for it, or ask me about using Modal.
+- Run at most 3 CPU-heavy jobs at once, counting all your subagents. Start them with `nice -n 10` and
+  `OMP_NUM_THREADS=2`, and cap workers (`pytest -n 2`, `make -j2`).
+- Don't trust timings or timeouts from a busy Mac. Check the load, and rerun a failure alone before calling it real.
+- Share downloads. Keep the default `HF_HOME` and uv cache, reuse one environment per set of dependencies, and use
+  `git worktree` instead of cloning the same repo again.
+- Wait for long jobs with a background task that notifies you, not a `sleep` loop.
+- When you finish, stop the servers and browsers you started, and delete the environments and model copies you made once
+  the results are saved. Never touch another session's files or processes.
