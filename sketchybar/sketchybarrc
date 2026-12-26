@@ -152,7 +152,7 @@ sketchybar --add item tailscale right \
     icon.background.image="$CONFIG_DIR/icons/tailscale.png" \
     icon.background.image.scale=0.5 \
     padding_left=9 \
-    update_freq=5 \
+    update_freq=15 \
     script="$PLUGIN_DIR/tailscale.sh"
 
 sketchybar --add item weather right \
