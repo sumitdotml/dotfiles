@@ -77,10 +77,31 @@ return {
         },
       })
 
-      -- Python (basedpyright for LSP features + Ruff for linting)
+      -- Python (ty for LSP features + Ruff for linting)
+      -- trying ty in place of basedpyright, experimental for now (since 2026-12-30). basedpyright took
+      -- 15 s to check one NumPy file after every edit, and hover had to wait for it. ty takes under 1 s,
+      -- but it shows Unknown for what a function returns unless the function has a return type hint.
+      setup_lsp("ty", {
+        settings = {
+          ty = {
+            inlayHints = {
+              callArgumentNames = true,
+              variableTypes = false,
+            },
+          },
+        },
+      })
+
+      -- keeping the basedpyright settings without enabling it. To go back, change lsp.config to
+      -- setup_lsp here and remove the ty block above.
       -- basedpyright replaced pyright, which sends no inlay hints. It still shows no hint
       -- for positional-only parameters such as range(stop), and has no setting for that.
-      setup_lsp("basedpyright", {
+      lsp.config("basedpyright", {
+        -- Neovim waits for every server before showing code actions, and basedpyright can't answer
+        -- while it is type checking (15 s on some NumPy code). Ruff still provides code actions.
+        on_init = function(client)
+          client.server_capabilities.codeActionProvider = nil
+        end,
         settings = {
           basedpyright = {
             analysis = {
