@@ -94,6 +94,11 @@ keymap("i", "<C-z>", "<C-o>u", {
 	desc = "Undo in insert mode"
 })
 
+-- turning off Ctrl+u because it sits next to Ctrl+y (accept completion) and deletes the line up to the cursor
+keymap("i", "<C-u>", "<Nop>", {
+	desc = "Do nothing (was delete to start of line)"
+})
+
 -- ==================== Diagnostic Debugging ====================
 -- This keymap helps debug LSP diagnostic issues
 -- (e.g., duplicate diagnostics, incorrect configuration)
